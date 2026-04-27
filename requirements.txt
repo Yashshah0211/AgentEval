@@ -1,5 +1,8 @@
 streamlit
 langchain
-python-dotenv
 langchain_ollama
-# any other dependencies...
+python-dotenv
+requests
+pytz
+yfinance
+duckduckgo-search

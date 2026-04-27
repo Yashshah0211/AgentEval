@@ -3,6 +3,9 @@ load_dotenv()
 
 import os
 import requests
+from datetime import datetime
+import pytz
+import yfinance as yf
 
 SERPAPI_KEY = os.getenv("SERPAPI_KEY")
 WEATHER_API_KEY = os.getenv("WEATHER_API_KEY")
@@ -187,7 +190,7 @@ def wiki_search(query: str) -> str:
 def web_search(query: str) -> str:
     """
     Query SerpAPI (if available) and extract a concise paragraph-like text for LLM composition.
-    Fallback to Bing engine via SerpAPI; if both fail or key missing, fallback to Wikipedia REST.
+    Fallback to DuckDuckGo, then Wikipedia.
     """
     cleaned_q = query.strip(" '\"<>")
 
@@ -201,9 +204,53 @@ def web_search(query: str) -> str:
         if text:
             return text
 
+    # Fallback to DuckDuckGo Search
+    try:
+        from duckduckgo_search import DDGS
+        results = DDGS().text(cleaned_q, max_results=3)
+        if results:
+            return " ".join([res.get("body", "") for res in results])
+    except Exception:
+        pass
+
     # Fallback to Wikipedia
     wiki_text = wiki_search(cleaned_q)
     if wiki_text:
         return wiki_text
 
     return "Sorry, couldn't find an answer."
+
+def get_current_time(timezone_str: str = "UTC") -> str:
+    """
+    Get the current time and date for a specific timezone.
+    """
+    try:
+        tz = pytz.timezone(timezone_str)
+        now = datetime.now(tz)
+        return now.strftime(f"The current date and time in {timezone_str} is %Y-%m-%d %H:%M:%S %Z.")
+    except Exception as e:
+        # Fallback if timezone not recognized
+        now = datetime.now(pytz.UTC)
+        return now.strftime(f"Could not find timezone {timezone_str}. The current UTC time is %Y-%m-%d %H:%M:%S UTC.")
+
+def get_stock_price(ticker: str) -> str:
+    """
+    Get the current stock price and basic info for a given ticker symbol using yfinance.
+    """
+    try:
+        ticker = ticker.strip().upper()
+        stock = yf.Ticker(ticker)
+        data = stock.history(period="1d")
+        if data.empty:
+            return f"Sorry, could not find stock data for {ticker}."
+        
+        current_price = data['Close'].iloc[-1]
+        
+        # Try to get short name if available
+        info = stock.info
+        name = info.get('shortName', ticker)
+        currency = info.get('currency', 'USD')
+        
+        return f"The current stock price of {name} ({ticker}) is {current_price:.2f} {currency}."
+    except Exception as e:
+        return f"Sorry, could not retrieve stock data for {ticker}."

@@ -1,57 +1,76 @@
-# ⚡🧠 Raychel AI: Autonomous Reasoning Agent
+# ⚡🧠 AgentEval: Autonomous Reasoning & Evaluation Dashboard
+**A Final Year Project**
 
-Raychel AI is a modern, interactive conversational agent that answers questions on weather, sports, politics, general knowledge, and more. Inspired by the curiosity of Raya and the reliability of Chelsea, Raychel AI blends up-to-date information retrieval, natural language understanding, and a beautiful chat interface.
+> **AgentEval** is a modern, autonomous conversational agent designed to fetch real-world data, perform live web searches, and self-evaluate its own responses in real-time. Built with Python and Streamlit, it serves as a comprehensive study in Large Language Model (LLM) reliability, real-time tool integration, and user-centric dashboard design.
 
-## Features
-
-- Smart factual answers across multiple domains
-- Real-time weather forecasts and summaries
-- Fast web and knowledge searches
-- User-friendly, modern chat UI with bold fonts, color highlights, and intuitive layout
-- Newest messages appear at the top, clearly highlighted
-
-## Live Demo
-
-[![Deploy to Streamlit](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://share.streamlit.io/)
-
-## Quick Description
-
-Raychel AI ⚡🧠 is a smart chat agent that answers questions on weather, sports, politics, and more. Get fast, factual responses in a modern, user-friendly interface. Newest messages appear at the top, with real-time highlights and clear formatting. Powered by Streamlit.
-
-## Getting Started
-
-### 1. Requirements
-
-- Python 3.8+
-- [streamlit](https://streamlit.io)
-- [langchain](https://python.langchain.com/)
-- [python-dotenv](https://pypi.org/project/python-dotenv/)
-
-Install dependencies:
-```sh
-pip install -r requirements.txt
-```
-
-### 2. Run Locally
-
-```sh
-streamlit run demo_app.py
-```
-
-### 3. Deploy on Streamlit Community Cloud
-
-1. Push your code to a public GitHub repository.
-2. Go to [Streamlit Community Cloud](https://share.streamlit.io/).
-3. Click "New app", select your repo and `demo_app.py` as the main file, and deploy.
-
-## Project Inspiration
-
-The name "Raychel AI" is a fusion of Raya and Chelsea, two pets who inspired the idea of balance — one curious and agile, the other loyal and steady. This duality is reflected in Raychel AI: curiosity through reasoning and reliability through consistent decision-making.
-
-## License
-
-MIT
+![Streamlit](https://img.shields.io/badge/Streamlit-FF4B4B?style=for-the-badge&logo=Streamlit&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.8+-blue?style=for-the-badge&logo=python&logoColor=white)
+![LangChain](https://img.shields.io/badge/LangChain-1C3C3C?style=for-the-badge&logo=langchain&logoColor=white)
 
 ---
 
+## 🌟 Overview
+
+As AI agents become increasingly autonomous, ensuring their responses are factually correct, complete, and highly relevant is paramount. **AgentEval** acts as a bridge between raw LLM generation and human verification. 
+
+Not only does it answer dynamic, real-world questions by intelligently routing queries to the correct APIs (Weather, Stocks, Timezones, Web Search), but it also passes every response through an integrated **Evaluator Agent**. The dashboard then displays the chatbot's final answer alongside visual progress bars representing the quality of the response.
+
+## ✨ Core Features
+
+- **Live Web & Natural Language Search**: Integrated with DuckDuckGo to pull live facts and data from the internet seamlessly, allowing the agent to answer questions far beyond its initial training data.
+- **Financial & Temporal Tracking**: Uses `yfinance` and `pytz` to accurately deliver real-time stock prices and global time calculations.
+- **Weather API Integration**: Fetches live weather updates and multi-day forecasts.
+- **Self-Evaluation Engine**: An autonomous evaluator ranks the agent's response out of 100 based on **Relevance**, **Completeness**, and **Factuality**.
+- **Premium Light-Theme Dashboard**: A fully custom-styled, interactive Streamlit UI featuring glassmorphism elements, drop-shadows, and a responsive layout that displays the newest messages at the top.
+
+## 🛠️ Tech Stack & Architecture
+
+- **Frontend**: Streamlit (with custom CSS styling for a modern dashboard look)
+- **Backend**: Python 3.8+
+- **LLM Engine**: LangChain & Ollama (`mistral-openorca` used locally for privacy and cost-efficiency)
+- **Tools/APIs**: 
+  - `duckduckgo-search` for general knowledge
+  - `yfinance` for live stock market data
+  - `pytz` for timezone manipulation
+  - `requests` for weather/web APIs
+
+## 🚀 Getting Started
+
+### 1. Prerequisites
+Ensure you have Python installed. You will also need to have [Ollama](https://ollama.ai/) installed and running locally with your preferred model.
+
+### 2. Installation
+Clone the repository and install the required dependencies:
+```bash
+git clone https://github.com/yourusername/AgentEval.git
+cd AgentEval
+pip install -r requirements.txt
+```
+
+### 3. Environment Variables
+Create a `.env` file in the root directory if you wish to use specific API keys:
+```env
+MODEL_NAME=mistral-openorca
+WEATHER_API_KEY=your_weather_api_key_here
+SERPAPI_KEY=your_serpapi_key_here  # Optional: Defaults to DuckDuckGo if missing
+```
+
+### 4. Running the Dashboard
+Start the interactive Streamlit application:
+```bash
+streamlit run demo_app.py
+```
+Open your browser and navigate to `http://localhost:8501`.
+
+## 📊 Evaluation Metrics Explained
+
+Every response generated by AgentEval is rigorously scored by the background Evaluator Agent:
+- **🎯 Relevance**: Does the answer directly address the user's core intent?
+- **✅ Completeness**: Is all the requested information provided without unnecessary fluff?
+- **🔍 Factuality**: Does the agent show confidence in specific details, numbers, and facts?
+
+## 🎓 Academic Context (Final Year Project)
+This project was developed as a Final Year Project to investigate the practical applications, limitations, and evaluation strategies of autonomous AI agents in dynamic environments. It demonstrates the viability of chaining LLM thoughts with external tools while maintaining strict quality control over the outputs.
+
+---
 *Made with ❤️ using Streamlit, LangChain, and Python.*

@@ -3,7 +3,7 @@ import os
 import time
 from dotenv import load_dotenv
 from langchain_ollama import OllamaLLM
-from tools import get_weather, get_weather_forecast, web_search
+from tools import get_weather, get_weather_forecast, web_search, get_current_time, get_stock_price
 
 load_dotenv()
 MODEL_NAME = os.getenv("MODEL_NAME", "mistral-openorca")
@@ -12,6 +12,10 @@ llm_pipe = OllamaLLM(model=MODEL_NAME)
 # --- Category Detection ---
 def detect_category(question: str) -> str:
     q = question.lower()
+    if any(word in q for word in ["stock", "price", "shares", "nasdaq", "nyse", "market", "ticker"]):
+        return "Finance"
+    if any(word in q for word in ["time", "date", "clock", "timezone", "current time", "current date", "today's date"]):
+        return "Time/Date"
     if any(word in q for word in [
         "weather", "temperature", "humidity", "rain", "forecast", "climate", "wind", "sunny", "cloudy", "storm", "snow"
     ]):
@@ -122,6 +126,37 @@ def is_weather_related(question: str) -> bool:
     ]
     return any(word in question.lower() for word in keywords)
 
+def is_finance_related(question: str) -> bool:
+    q = question.lower()
+    return any(word in q for word in ["stock price", "stock of", "shares of", "ticker", "market cap"])
+
+def extract_ticker(question: str) -> str | None:
+    q = question.lower()
+    m = re.search(r"(?:stock price of|stock of|shares of|for)\s+([a-zA-Z0-9]+)", q)
+    if m: return m.group(1).upper()
+    m = re.search(r"\b([A-Z]{1,5})\b", question)
+    if m: return m.group(1)
+    return None
+
+def is_time_date_related(question: str) -> bool:
+    q = question.lower()
+    return any(word in q for word in ["time is it", "current time", "what time", "current date", "today's date"])
+
+def extract_timezone(question: str) -> str:
+    q = question.lower()
+    m = re.search(r"in ([a-zA-Z\s/]+)(?:\?)?", q)
+    if m:
+        tz = m.group(1).strip()
+        tz = re.sub(r"(time|right now|currently)", "", tz, flags=re.I).strip()
+        if "new york" in tz: return "America/New_York"
+        if "london" in tz: return "Europe/London"
+        if "tokyo" in tz: return "Asia/Tokyo"
+        if "india" in tz or "delhi" in tz: return "Asia/Kolkata"
+        if "california" in tz or "san francisco" in tz: return "America/Los_Angeles"
+        if "paris" in tz: return "Europe/Paris"
+        if "/" in tz: return tz.title()
+    return "UTC"
+
 def is_time_sensitive(question: str) -> bool:
     q = question.lower()
     if re.search(r"\b(19|20)\d{2}\b", q):
@@ -189,13 +224,12 @@ def get_best_query(user_input: str) -> str:
     return q
 
 DIRECT_PROMPT = (
-    "You are a smart factual assistant.\n"
-    "Answer the user's question using your own knowledge ONLY. "
-    "If you are not certain, say you don't know.\n"
+    "You are a smart conversational assistant.\n"
+    "Answer the user's question fully and accurately using your own knowledge.\n"
     "Output style rules:\n"
-    "- For general knowledge questions, respond in ONE short sentence with ONLY the core fact.\n"
-    "- Do NOT add background, history, dates, or explanations unless explicitly requested.\n"
-    "- If the user asks for code, provide the complete code.\n"
+    "- Respond conversationally, accurately, and naturally.\n"
+    "- Provide explanations and details where appropriate.\n"
+    "- Do not include lists of sources or meta-commentary.\n"
     "Question: {q}\n"
     "Answer:"
 )
@@ -213,16 +247,24 @@ COMPOSE_PROMPT = (
 )
 
 def llm_direct_answer(question: str) -> str:
-    prompt = DIRECT_PROMPT.format(q=question)
-    generated = llm_pipe.invoke(prompt)
-    answer = generated.rsplit("Answer:", 1)[-1].strip() if "Answer:" in generated else generated.strip()
-    return postprocess_concise(answer, question)
+    try:
+        prompt = DIRECT_PROMPT.format(q=question)
+        generated = llm_pipe.invoke(prompt)
+        answer = generated.rsplit("Answer:", 1)[-1].strip() if "Answer:" in generated else generated.strip()
+        return answer if answer else "I don't know."
+    except Exception as e:
+        # Fallback when LLM is unavailable
+        return "I'm having trouble connecting to my local language model right now. Could you ask me about the weather, stocks, or current time instead?"
 
 def llm_compose_answer(question: str, web_result: str) -> str:
-    prompt = COMPOSE_PROMPT.format(info=web_result, q=question)
-    generated = llm_pipe.invoke(prompt)
-    answer = generated.rsplit("Answer:", 1)[-1].strip() if "Answer:" in generated else generated.strip()
-    return answer if answer else "Sorry, I couldn't find an answer."
+    try:
+        prompt = COMPOSE_PROMPT.format(info=web_result, q=question)
+        generated = llm_pipe.invoke(prompt)
+        answer = generated.rsplit("Answer:", 1)[-1].strip() if "Answer:" in generated else generated.strip()
+        return answer if answer else "Sorry, I couldn't find an answer."
+    except Exception as e:
+        # Fallback when LLM is unavailable: return raw web snippet
+        return web_result[:500] + "..." if len(web_result) > 500 else web_result
 
 def postprocess_concise(answer: str, question: str) -> str:
     first = re.split(r"(?<=[.!?])\s+", answer.strip(), maxsplit=1)[0]
@@ -233,7 +275,20 @@ def postprocess_concise(answer: str, question: str) -> str:
 def agent_streamlit_response(user_input: str):
     category = detect_category(user_input)
     weather_intent = get_weather_intent(user_input)
-    if weather_intent:
+    
+    if is_finance_related(user_input):
+        ticker = extract_ticker(user_input)
+        if not ticker:
+            answer = "Please specify the stock ticker symbol (e.g., AAPL, MSFT)."
+            tool = "Finance"
+        else:
+            answer = get_stock_price(ticker)
+            tool = "Finance"
+    elif is_time_date_related(user_input):
+        tz = extract_timezone(user_input)
+        answer = get_current_time(tz)
+        tool = "Time"
+    elif weather_intent:
         city = extract_city(user_input)
         if not city:
             answer = "Please specify the city for the forecast."
@@ -255,22 +310,19 @@ def agent_streamlit_response(user_input: str):
         else:
             answer = get_weather(city)
             tool = "Weather"
-    elif is_time_sensitive(user_input):
-        query = get_best_query(user_input)
-        serp_result = web_search(query)
-        if not serp_result or "Sorry" in serp_result:
-            answer = "Sorry, I couldn't find an answer."
-            tool = "Search"
-        else:
-            answer = llm_compose_answer(user_input, serp_result)
-            tool = "Search"
+
     else:
-        answer = llm_direct_answer(user_input)
-        tool = "LLM"
+        serp_result = web_search(user_input)
+        if serp_result and "Sorry" not in serp_result:
+            answer = llm_compose_answer(user_input, serp_result)
+            tool = "Search+LLM"
+        else:
+            answer = llm_direct_answer(user_input)
+            tool = "LLM"
     return answer, category, tool
 
 if __name__ == "__main__":
-    print("⚡🧠 Raychel AI (Type 'exit' to quit)")
+    print("⚡🧠 AgentEval (Type 'exit' to quit)")
     from datetime import datetime
     while True:
         user_input = input("You: ").strip()
